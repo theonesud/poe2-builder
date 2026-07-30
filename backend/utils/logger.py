@@ -1,12 +1,8 @@
 import os
 import sys
-from contextvars import ContextVar
-from typing import Optional
 
 import axiom_py
 from loguru import logger
-
-user_email_ctx: ContextVar[Optional[str]] = ContextVar("user_email_ctx", default=None)
 
 
 def _make_axiom_sink(token: str, dataset: str):
@@ -26,7 +22,6 @@ def _make_axiom_sink(token: str, dataset: str):
                         "logger": record["name"],
                         "function": record["function"],
                         "line": record["line"],
-                        "user_email": record["extra"].get("user_email", "anonymous"),
                     }
                 ],
             )
@@ -41,21 +36,16 @@ def setup_logger(axiom_token: str, env: str):
     if not os.path.exists(log_dir):
         os.makedirs(log_dir)
 
-    def patch_record(record):
-        u_email = user_email_ctx.get()
-        record["extra"]["user_email"] = u_email if u_email else "anonymous"
-
     logger.remove()
-    logger.configure(patcher=patch_record)
     logger.add(
         sys.stdout,
-        format="{time:YYYY-MM-DD HH:mm:ss!UTC} | <green>{level}</green> | <cyan>{name}:{function}:{line}</cyan> | <magenta>user:{extra[user_email]}</magenta> - <level>{message}</level>",
+        format="{time:YYYY-MM-DD HH:mm:ss!UTC} | <green>{level}</green> | <cyan>{name}:{function}:{line}</cyan> - <level>{message}</level>",
         level="INFO",
     )
     logger.add(
         os.path.join(log_dir, "{time:YYYY-MM-DD!UTC}.log"),
         rotation="00:00",
-        format="{time:YYYY-MM-DD HH:mm:ss!UTC} | {level} | {name}:{function}:{line} | user:{extra[user_email]} - {message}",
+        format="{time:YYYY-MM-DD HH:mm:ss!UTC} | {level} | {name}:{function}:{line} - {message}",
         level="DEBUG",
     )
 

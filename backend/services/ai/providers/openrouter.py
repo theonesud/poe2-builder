@@ -2,7 +2,6 @@ import json
 from types import SimpleNamespace
 from typing import AsyncIterator
 
-from browser_use import ChatOpenAI
 from openai import AsyncOpenAI
 
 from config import settings
@@ -179,20 +178,3 @@ async def completion_stream(
             usage=SimpleNamespace(prompt_tokens=pt, completion_tokens=ct),
             cost=cost,
         )
-
-
-async def generate_image(
-    model: str,
-    prompt: str,
-    image_url: str,
-) -> tuple[bytes, str]:
-    raise NotImplementedError("Image generation not supported by this provider")
-
-
-def get_chat_model(model: str, **kwargs):
-    return ChatOpenAI(
-        model=model,
-        base_url=settings.OPENROUTER_BASE_URL,
-        api_key=settings.OPENROUTER_API_KEY,
-        **kwargs,
-    )

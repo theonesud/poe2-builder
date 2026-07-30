@@ -11,10 +11,8 @@ from bs4 import BeautifulSoup
 from config import settings
 from models.pydantic import (
     BatchDiagnosis,
-    CatalogAnalysisResult,
     FailureReflection,
     PromptMutation,
-    TaxonomyBase,
     TrajectoryEvaluation,
 )
 from models.sql import ChatMessage, SecretChatMessage, transaction
@@ -134,138 +132,6 @@ async def tracked_completion(
         cost=cost,
         latency_ms=elapsed_ms,
     )
-
-
-async def extract_design_attributes(image_url: str, product_name: str | None) -> dict:
-    res_resp, _ = await tracked_completion(
-        caller="design_pattern_enrichment",
-        messages=[
-            {
-                "role": "system",
-                "content": """You are an expert fashion product analyst. Your task is to analyze a product image and extract its design attributes into a JSON object.
-Return ONLY valid JSON with the exact keys listed below. Use null if an attribute is not applicable or not visible.
-Values should be concise strings (1-3 words). If something is not applicable or not visible return 'Unknown'.
-
-Here are the keys you must output, along with examples to guide you (you are free to use other values if they are more accurate, but these give you an idea):
-
-- color: e.g., Navy Blue, Charcoal Grey, Mustard
-- style: overall style
-- fabric_type: e.g., Cotton, Linen, Silk, Polyester, Wool, Denim, Rayon, Velvet, Leather
-- pattern: e.g., Solid, Striped, Checked, Floral, Graphic, Animal print, Polka dots, Camouflage
-- fit: e.g., Slim fit, Regular fit, Oversized/Relaxed, Skinny fit, Tapered, Boxy
-- neck_collar: e.g., Round neck, V-neck, Boat neck, Turtle neck, Mandarin collar, Lapel collar, Off-shoulder, Sweetheart
-- sleeve_length: e.g., Sleeveless, Short sleeves, 3/4 sleeves, Full sleeves, Puff sleeves, Bell sleeves, Raglan sleeves
-- occasion: e.g., Work/Formal, Party/Cocktail, Casual, Sports/Gym, Travel, Wedding/Festive
-- print_type: e.g., Screen print, block print, embroidered
-- item_length: e.g., Crop, Waist length, Knee length, Midi, Maxi/Full length
-- waist_rise: e.g., High-rise, Mid-rise, Low-rise
-- distress_level: e.g., Clean, lightly distressed, heavily distressed
-- wash_type: e.g., Light wash, Medium wash, Dark wash, Distressed/Ripped
-- transparency: e.g., Opaque, sheer, semi-sheer
-- pocket_detailing: e.g., Patch pockets, slash pockets, flap pockets
-- hemline: e.g., Straight, curved, asymmetrical
-- leg_style: e.g., Bootcut, Wide leg, Straight leg, Jogger, Flare, Cigarette
-- waistband: e.g., Elasticated, Drawstring, Fixed/Belted
-- closure: e.g., Button, Zipper, Pull-on, Hook-and-eye, Lace-up
-- season: e.g., Summer, Winter, Monsoon/Pre-fall""",
-            },
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image_url", "image_url": {"url": image_url}},
-                    {
-                        "type": "text",
-                        "text": f"Product: {product_name or 'unknown'}. Extract design attributes.",
-                    },
-                ],
-            },
-        ],
-        max_tokens=512,
-        temperature=0.1,
-        response_format=TaxonomyBase,
-    )
-    content = res_resp.choices[0].message.content
-    if not content:
-        raise ValueError("Failed to generate design attributes")
-    return json.loads(content)
-
-
-async def create_catalog(image_url: str) -> dict:
-    content_resp, _ = await tracked_completion(
-        caller="catalog_creation",
-        messages=[
-            {
-                "role": "system",
-                "content": "Analyze this fashion clothing item image and extract all of its exact design parameters and drafting specifications. If any attribute is not applicable or unknown, set its value to null (do not use placeholder strings like 'Unknown', 'N/A', or 'Not applicable').",
-            },
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": image_url},
-                    }
-                ],
-            },
-        ],
-        response_format=CatalogAnalysisResult,
-    )
-    content = content_resp.choices[0].message.content
-    if not content:
-        raise ValueError("Failed to generate response")
-    return json.loads(content)
-
-
-async def generate_backdrop_image(
-    backdrop_id: int, specs: dict, image_url: str
-) -> tuple[bytes, str]:
-    start = time.monotonic()
-    prompt = {
-        1: f"You are a high-end fashion photographer. Using the exact clothing item shown in the reference image, generate a premium studio fashion photograph. The garment is a {specs.get('color', '')} {specs.get('category', '')} for {specs.get('gender', '')}, {specs.get('pattern', 'solid')} pattern, {specs.get('material', 'premium fabric')}, {specs.get('fit', '')} fit. Place it on a natural realistic human model in a minimalist Scandinavian studio with warm ambient lighting. CRITICAL: Do NOT alter the product design, color, style, fit, pattern, material, or any detail. Reproduce the exact garment faithfully.",
-        2: f"You are a high-end fashion photographer. Using the exact clothing item shown in the reference image, generate a premium editorial fashion photograph. The garment is a {specs.get('color', '')} {specs.get('category', '')} for {specs.get('gender', '')}, {specs.get('pattern', 'solid')} pattern, {specs.get('material', 'premium fabric')}. Place it on a natural realistic human model in a sunlit art studio loft. CRITICAL: Do NOT alter the product design, color, style, fit, pattern, material, or any detail. Reproduce the exact garment faithfully.",
-        3: f"You are a high-end fashion photographer. Using the exact clothing item shown in the reference image, generate a luxury lifestyle fashion photograph. The garment is a {specs.get('color', '')} {specs.get('category', '')} for {specs.get('gender', '')}, {specs.get('pattern', 'solid')} pattern, {specs.get('material', 'premium fabric')}. Place it on a natural realistic human model on a coastal villa terrace at golden hour. CRITICAL: Do NOT alter the product design, color, style, fit, pattern, material, or any detail. Reproduce the exact garment faithfully.",
-        4: f"You are a high-end fashion photographer. Using the exact clothing item shown in the reference image, generate a beautiful outdoor editorial fashion photograph. The garment is a {specs.get('color', '')} {specs.get('category', '')} for {specs.get('gender', '')}, {specs.get('pattern', 'solid')} pattern, {specs.get('material', 'premium fabric')}. Place it on a natural realistic human model in a manicured classical European garden with dappled sunlight. CRITICAL: Do NOT alter the product design, color, style, fit, pattern, material, or any detail. Reproduce the exact garment faithfully.",
-    }.get(
-        backdrop_id,
-        f"You are a high-end fashion photographer. Using the exact clothing item shown in the reference image, generate a premium studio fashion photograph. The garment is a {specs.get('color', '')} {specs.get('category', '')} for {specs.get('gender', '')}, {specs.get('pattern', 'solid')} pattern, {specs.get('material', 'premium fabric')}, {specs.get('fit', '')} fit. Place it on a natural realistic human model in a minimalist Scandinavian studio with warm ambient lighting. CRITICAL: Do NOT alter the product design, color, style, fit, pattern, material, or any detail. Reproduce the exact garment faithfully.",
-    )
-    try:
-        data, mime, usage = await providers.generate_image(
-            model=settings.GEMINI_IMAGEGEN_MODEL,
-            prompt=prompt,
-            image_url=image_url,
-        )
-        elapsed_ms = int((time.monotonic() - start) * 1000)
-        async with transaction() as session:
-            session.add(
-                ChatMessage(
-                    id=uuid.uuid4(),
-                    chat_id=None,
-                    role="backdrop_generation",
-                    content=prompt,
-                    model=settings.GEMINI_IMAGEGEN_MODEL,
-                    prompt_tokens=usage.prompt_tokens if usage else None,
-                    completion_tokens=usage.completion_tokens if usage else None,
-                    latency_ms=elapsed_ms,
-                    created_at=datetime.utcnow(),
-                )
-            )
-        return data, mime
-    except BaseException:
-        elapsed_ms = int((time.monotonic() - start) * 1000)
-        async with transaction() as session:
-            session.add(
-                ChatMessage(
-                    id=uuid.uuid4(),
-                    chat_id=None,
-                    role="backdrop_generation",
-                    content=prompt,
-                    model=settings.GEMINI_IMAGEGEN_MODEL,
-                    latency_ms=elapsed_ms,
-                    created_at=datetime.utcnow(),
-                )
-            )
-        raise
 
 
 async def google_search(query: str, use_ddg: bool = False) -> str:

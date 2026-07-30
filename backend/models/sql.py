@@ -37,17 +37,6 @@ class ApiCache(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
-class User(Base):
-    __tablename__ = "users"
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    ggg_account_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    ggg_access_token: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    ggg_refresh_token: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
-    token_expires_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime, nullable=True
-    )
-
-
 class BuildSnapshot(Base):
     __tablename__ = "build_snapshots"
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

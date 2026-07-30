@@ -185,25 +185,6 @@ class EvalDataset:
             for r in rows
         ]
 
-    async def add(
-        self,
-        query: str,
-        expected_behavior: str | None = None,
-        category: str = "general",
-    ) -> str:
-        qid = str(uuid.uuid4())
-        async with transaction() as session:
-            session.add(
-                EvalQuery(
-                    id=uuid.UUID(qid),
-                    query=query,
-                    expected_behavior=expected_behavior,
-                    category=category,
-                    created_at=datetime.utcnow(),
-                )
-            )
-        return qid
-
     async def sync_from_top_runs(self, min_score: float = 4.5, max_items: int = 10):
         async with transaction() as session:
             result = await session.execute(
@@ -263,18 +244,6 @@ class GenePool:
             return gene.content if gene else None
 
     @staticmethod
-    async def get_best(target: str) -> str | None:
-        async with transaction() as session:
-            result = await session.execute(
-                select(AgentGene)
-                .where(AgentGene.target == target, AgentGene.score.isnot(None))
-                .order_by(AgentGene.score.desc())
-                .limit(1)
-            )
-            gene = result.scalar_one_or_none()
-            return gene.content if gene else None
-
-    @staticmethod
     async def save(
         target: str,
         content: str,
@@ -324,29 +293,6 @@ class GenePool:
             gene = await session.get(AgentGene, uuid.UUID(gene_id))
             if gene:
                 gene.is_active = True
-
-    @staticmethod
-    async def list_genes(target: str | None = None, limit: int = 20) -> list[dict]:
-        async with transaction() as session:
-            q = select(AgentGene).order_by(AgentGene.created_at.desc()).limit(limit)
-            if target:
-                q = q.where(AgentGene.target == target)
-            result = await session.execute(q)
-            genes = result.scalars().all()
-        return [
-            {
-                "id": str(g.id),
-                "version": g.version,
-                "target": g.target,
-                "score": g.score,
-                "generation": g.generation,
-                "is_active": g.is_active,
-                "mutation_type": g.mutation_type,
-                "created_at": g.created_at.isoformat(),
-                "content_preview": g.content[:200],
-            }
-            for g in genes
-        ]
 
 
 async def _fetch_runs_with_messages(
@@ -541,9 +487,6 @@ class EvolutionEngine:
                     logger.info(f"Evolved and activated new {target_key}")
 
         return [best]
-
-    async def _validate_candidate(self, candidate: dict, baseline_prompt: str) -> float:
-        return await self._validate_candidate_fast(candidate, baseline_prompt)
 
     @staticmethod
     async def _find_gene_id(target: str, content: str) -> str | None:

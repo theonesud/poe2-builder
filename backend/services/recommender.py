@@ -1,15 +1,10 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import httpx
 
-from services.ggg import GGGClient
-
 
 class Recommender:
-    def __init__(
-        self, ggg_client: Optional[GGGClient] = None, league: str = "Standard"
-    ):
-        self.ggg_client = ggg_client or GGGClient()
+    def __init__(self, league: str = "Standard"):
         self.league = league
 
     def analyze_weaknesses(

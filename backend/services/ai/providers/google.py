@@ -4,8 +4,6 @@ import uuid
 from types import SimpleNamespace
 from typing import AsyncIterator
 
-import httpx
-from browser_use.llm.google.chat import ChatGoogle
 from google import genai
 from google.genai import types as genai_types
 
@@ -333,67 +331,3 @@ async def completion_stream(
             usage=SimpleNamespace(prompt_tokens=pt, completion_tokens=ct),
             cost=None,
         )
-
-
-async def generate_image(
-    model: str,
-    prompt: str,
-    image_url: str,
-) -> tuple[bytes, str]:
-    client = _get_client()
-    if image_url.startswith("data:"):
-        mime_type = image_url.split(";")[0][5:]
-        base64_data = image_url.split(",", 1)[1]
-        part = genai_types.Part.from_bytes(
-            data=base64.b64decode(base64_data),
-            mime_type=mime_type,
-        )
-    else:
-        async with httpx.AsyncClient() as httpx_client:
-            resp = await httpx_client.get(image_url)
-            part = genai_types.Part.from_bytes(
-                data=resp.content,
-                mime_type=resp.headers.get("content-type", "image/jpeg"),
-            )
-
-    response = await client.aio.models.generate_content(
-        model=model,
-        contents=[part, prompt],
-        config=genai_types.GenerateContentConfig(
-            response_modalities=["IMAGE", "TEXT"],
-        ),
-    )
-    if not response.candidates:
-        raise ValueError("No candidates returned")
-    part = next(
-        (
-            p
-            for p in response.candidates[0].content.parts
-            if p.inline_data and p.inline_data.mime_type.startswith("image/")
-        ),
-        None,
-    )
-    if not part:
-        raise ValueError("No image in response")
-    pt = response.usage_metadata.prompt_token_count if response.usage_metadata else None
-    ct = (
-        response.usage_metadata.candidates_token_count
-        if response.usage_metadata
-        else None
-    )
-    from types import SimpleNamespace
-
-    return (
-        part.inline_data.data,
-        part.inline_data.mime_type,
-        SimpleNamespace(prompt_tokens=pt, completion_tokens=ct),
-    )
-
-
-def get_chat_model(model: str, **kwargs):
-    model_name = model.split("/")[-1] if "/" in model else model
-    return ChatGoogle(
-        model=model_name,
-        api_key=settings.GEMINI_API_KEY,
-        **kwargs,
-    )

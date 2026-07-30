@@ -495,12 +495,13 @@ async def list_builds() -> list:
 
 def serialize(v):
     return (
-    v.isoformat()
-    if isinstance(v, (date, datetime))
-    else float(v)
-    if isinstance(v, Decimal)
-    else v
-)
+        v.isoformat()
+        if isinstance(v, (date, datetime))
+        else float(v)
+        if isinstance(v, Decimal)
+        else v
+    )
+
 
 UNSAFE_KEYWORDS = {
     "insert",

@@ -1,6 +1,5 @@
 import base64
 import json
-from types import SimpleNamespace
 
 import httpx
 
@@ -130,16 +129,3 @@ async def completion_stream(
     ):
         chunk.model = active_model
         yield chunk
-
-
-async def generate_image(
-    model: str,
-    prompt: str,
-    image_url: str,
-) -> tuple[bytes, str, SimpleNamespace]:
-    return await google.generate_image(model, prompt, image_url)
-
-
-def get_chat_model(model: str | None = None, **kwargs):
-    active_model = model or get_active_model()
-    return get_provider().get_chat_model(active_model, **kwargs)
