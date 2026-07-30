@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from config import logger, settings
 from models.sql import Base, engine
+from routers.agent import router as agent_router
 from routers.build import router as build_router
 
 
@@ -26,11 +27,18 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_URL],
+    allow_origins=[
+        settings.FRONTEND_URL,
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# Reload trigger 4
 
 
 @app.middleware("http")
@@ -63,4 +71,5 @@ async def health_check():
     return {"data": None, "message": "API is healthy"}
 
 
+app.include_router(agent_router, prefix="/api/v1")
 app.include_router(build_router, prefix="/api/v1")

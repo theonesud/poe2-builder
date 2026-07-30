@@ -12,32 +12,39 @@ class Recommender:
         self.ggg_client = ggg_client or GGGClient()
         self.league = league
 
-    def analyze_weaknesses(self, stats: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def analyze_weaknesses(
+        self, stats: Dict[str, Any], preferences: Dict[str, Any]
+    ) -> List[Dict[str, Any]]:
         weaknesses = []
-        for res_name, display in [
+        for key, display in [
             ("fire_res", "Fire Resistance"),
             ("cold_res", "Cold Resistance"),
             ("lightning_res", "Lightning Resistance"),
+            ("chaos_res", "Chaos Resistance"),
         ]:
-            val = stats.get(res_name, 0)
-            if val < 75:
+            target = preferences.get(key, 75)
+            val = stats.get(key, 0)
+            if val < target:
                 weaknesses.append(
                     {
-                        "stat": res_name,
+                        "stat": key,
                         "display": display,
                         "current": val,
-                        "target": 75,
-                        "priority": "High",
+                        "target": target,
+                        "priority": "High" if key != "chaos_res" else "Medium",
                     }
                 )
-        if stats.get("life", 0) < 1500:
+
+        life_target = preferences.get("life", 1500)
+        life_val = stats.get("life", 0)
+        if life_val < life_target:
             weaknesses.append(
                 {
                     "stat": "life",
                     "display": "Maximum Life",
-                    "current": stats.get("life", 0),
-                    "target": 1500,
-                    "priority": "Medium",
+                    "current": life_val,
+                    "target": life_target,
+                    "priority": "High" if life_val < life_target * 0.7 else "Medium",
                 }
             )
         return weaknesses
@@ -58,51 +65,19 @@ class Recommender:
         for item in equipped_items:
             slot = item.get("inventoryId", "Unknown")
             mods = item.get("explicitMods", [])
-            if len(mods) < 5:
+            if len(mods) < 6:
                 for stat in needed_stats:
                     if not any(stat in m for m in mods):
                         crafts.append(
                             {
-                                "item": item.get("name", slot),
+                                "item": item.get("baseType", slot),
                                 "slot": slot,
-                                "action": f"Craft +{stat} on open modifier slot",
+                                "action": f"Craft +{stat} on open suffix/prefix slot",
                                 "difficulty": "Easy (bench craft)",
                             }
                         )
                         break
         return crafts
-
-    def recommend_stash_upgrades(
-        self,
-        equipped_items: List[Dict[str, Any]],
-        stash_items: List[Dict[str, Any]],
-        weaknesses: List[Dict[str, Any]],
-    ) -> List[Dict[str, Any]]:
-        upgrades = []
-        for eq in equipped_items:
-            slot = eq.get("inventoryId")
-            if not slot:
-                continue
-            for st in stash_items:
-                if st.get("inventoryId") == slot or st.get("baseType") == eq.get(
-                    "baseType"
-                ):
-                    eq_life = sum(
-                        1 for m in eq.get("explicitMods", []) if "maximum Life" in m
-                    )
-                    st_life = sum(
-                        1 for m in st.get("explicitMods", []) if "maximum Life" in m
-                    )
-                    if st_life > eq_life:
-                        upgrades.append(
-                            {
-                                "equipped_item": eq.get("name", slot),
-                                "stash_item": st.get("name", "Stash Item"),
-                                "slot": slot,
-                                "reason": "Stash item has higher life modifier",
-                            }
-                        )
-        return upgrades
 
     async def search_market_upgrades(
         self, weaknesses: List[Dict[str, Any]]
@@ -146,6 +121,7 @@ class Recommender:
                         headers={
                             "User-Agent": "OAuth poe2-builder/0.1.0 (contact: admin@example.com)"
                         },
+                        timeout=5.0,
                     )
                     if r.status_code == 200:
                         res = r.json()
@@ -159,6 +135,7 @@ class Recommender:
                                 headers={
                                     "User-Agent": "OAuth poe2-builder/0.1.0 (contact: admin@example.com)"
                                 },
+                                timeout=5.0,
                             )
                             if fr.status_code == 200:
                                 items = fr.json().get("result", [])

@@ -219,6 +219,44 @@
   box-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
 }
 
+@keyframes message-user-enter {
+  from {
+    opacity: 0;
+    transform: translateX(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes message-agent-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-message-user {
+  animation: message-user-enter 0.25s ease-out forwards;
+}
+
+.animate-message-agent {
+  animation: message-agent-enter 0.25s ease-out forwards;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
