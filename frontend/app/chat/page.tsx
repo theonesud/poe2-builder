@@ -595,8 +595,10 @@ export default function ChatPage() {
       const res = await fetch(`${API}/chats`);
       const data = await res.json();
       setChats(data);
+      return data;
     } catch (e) {
       console.error("Failed to fetch chats", e);
+      return [];
     }
   }, []);
 
@@ -698,14 +700,14 @@ export default function ChatPage() {
   useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;
-    fetchChats().then(() => {
-      if (chats.length > 0) {
-        handleSelectChat(chats[0].id);
+    fetchChats().then((fetched) => {
+      if (fetched.length > 0) {
+        handleSelectChat(fetched[0].id);
       } else {
         handleNewChat();
       }
     });
-  }, [chats[0].id, handleSelectChat, handleNewChat, fetchChats, chats.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [handleSelectChat, handleNewChat, fetchChats]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSend = async () => {
     if (!input.trim() || !chatId || isRunning) return;
